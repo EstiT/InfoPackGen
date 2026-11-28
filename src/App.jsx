@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import './App.css'
+import scaLogo from './assets/sca-logo.png'
 
 const steps = [
   { title: 'Event basics', eyebrow: '01' },
@@ -20,6 +21,7 @@ const formatOptions = [
   'Round Robin',
 ]
 const categoryOptions = [
+  'Open A', 'Open B', 'Open C', 'Inclusive',
   'Open Male', 'Open Female',
   'Masters Male', 'Masters Female',
   'U20 Male', 'U20 Female',
@@ -37,10 +39,10 @@ const initialData = {
   parking: 'Paid parking available on site and at Great Northern car park.', transport: '5-minute walk from Deansgate train and tram station.',
   disciplines: ['Lead', 'Boulder'], format: ['Qualification + Finals'], rounds: ['Qualifiers', 'Finals'],
   categories: [
-    { name: 'Open Female', age: '16+', places: 40 },
-    { name: 'Open Male', age: '16+', places: 40 },
-    { name: 'U16 Female', age: 'U16', places: 24 },
-    { name: 'U16 Male', age: 'U16', places: 24 },
+    { name: 'Open A', age: 'Open', places: 40 },
+    { name: 'Open B', age: 'Open', places: 40 },
+    { name: 'Open C', age: 'Open', places: 24 },
+    { name: 'Inclusive', age: 'Open', places: 24 },
   ],
   schedule: [
     { time: '08:00', item: 'Venue opens & registration' },
@@ -53,7 +55,7 @@ const initialData = {
   contactName: 'Alex Morgan', contactEmail: 'entries@summitsendfest.com', contactPhone: '+44 161 555 0142',
   rules: 'Australian Sport Climbing competition rules apply. Athletes must check in 30 minutes before their round.',
   inclusions: 'Entry, competitor T-shirt, lunch, spectator access, and live results.',
-  logo: '', sponsors: '', palette: ['#1a1a1a', '#f5d10a', '#2a742f'],
+  logo: '', sponsors: '', palette: ['#172027', '#f67052', '#f5f3ed'],
 }
 
 function App() {
@@ -138,6 +140,101 @@ function App() {
   }, [data.startDate, data.endDate])
 
   const exportPdf = async () => {
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
+    const hexToRgb = (hex) => {
+      const clean = (hex || '#172027').replace('#', '')
+      return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)]
+    }
+    const navy = hexToRgb(data.palette?.[0] || '#172027')
+    const coral = hexToRgb(data.palette?.[1] || '#f67052')
+    const paper = hexToRgb(data.palette?.[2] || '#f5f3ed')
+
+    const loadImage = (source) => new Promise((resolve) => {
+      if (!source) { resolve(null); return }
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => resolve(null)
+      image.src = source
+    })
+
+    const logoImage = await loadImage(data.logo)
+    const sponsorImage = await loadImage(data.sponsors)
+
+    const drawPage = () => {
+      pdf.setFillColor(...navy); pdf.rect(0, 0, 210, 297, 'F')
+      pdf.setFillColor(...coral); pdf.rect(0, 0, 210, 7, 'F')
+      pdf.setFillColor(...paper); pdf.roundedRect(12, 18, 186, 267, 3, 3, 'F')
+      pdf.setTextColor(...navy)
+    }
+
+    const drawHeader = (title, pageLabel) => {
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(18); pdf.text(title, 22, 31)
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(...coral)
+      pdf.text(pageLabel.toUpperCase(), 188, 31, { align: 'right' })
+      pdf.setTextColor(...navy)
+    }
+
+    const section = (title, y, contentRows) => {
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(...coral)
+      pdf.text(title.toUpperCase(), 22, y)
+      pdf.setTextColor(...navy); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9)
+      let yy = y + 7
+      contentRows.forEach((row) => {
+        if (!row) return
+        const lines = pdf.splitTextToSize(String(row), 166)
+        pdf.text(lines, 22, yy)
+        yy += lines.length * 5 + 2
+      })
+      return yy
+    }
+
+    drawPage()
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(27); pdf.setTextColor(...navy)
+    pdf.text(data.eventName || 'Competition Name', 22, 48, { maxWidth: 145 })
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(11); pdf.setTextColor(100, 112, 120)
+    pdf.text(data.organiser || 'Organiser TBC', 22, 57)
+    pdf.text(dateLabel, 22, 66)
+    if (logoImage) {
+      try { pdf.addImage(logoImage, 'JPEG', 165, 35, 24, 24, undefined, 'FAST') } catch { /* skip */ }
+    }
+
+    let y = 82
+    y = section('Venue', y, [data.venue, data.address, data.venueDetails])
+    y = section('Getting there', y + 5, [`Parking: ${data.parking}`, `Public transport: ${data.transport}`])
+    y = section('Competition', y + 5, [
+      `Disciplines: ${data.disciplines.join(' · ') || 'TBC'}`,
+      `Formats: ${(Array.isArray(data.format) ? data.format : [data.format]).filter(Boolean).join(' · ') || 'TBC'}`,
+      `Rules: ${data.rules}`,
+      `Included: ${data.inclusions}`,
+    ])
+
+    pdf.addPage(); drawPage(); drawHeader('Registration & categories', 'Page 2')
+    y = 46
+    y = section('Registration', y, [
+      `Entry fee: $${data.entryFee || '0'} AUD`,
+      `Registration deadline: ${data.deadline || 'TBC'}`,
+      `Athlete capacity: ${data.capacity || 'TBC'}`,
+      `Registration: ${data.registrationUrl || 'TBC'}`,
+      `Contact: ${data.contactName || ''}${data.contactEmail ? ` · ${data.contactEmail}` : ''}${data.contactPhone ? ` · ${data.contactPhone}` : ''}`,
+      data.volunteerEnabled ? `Volunteers: ${data.volunteerText || ''} ${data.volunteerUrl || ''}` : '',
+    ])
+    y = section('Categories', y + 8, data.categories.map((cat) => `${cat.name} — ${cat.age || 'Open'} — ${cat.places || 0} places`))
+
+    pdf.addPage(); drawPage(); drawHeader('Schedule & sponsors', 'Page 3')
+    y = 46
+    y = section('Schedule', y, data.schedule.map((item) => `${item.time}  ${item.item}`))
+
+    if (sponsorImage) {
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(...coral)
+      pdf.text('SPONSORS', 22, y + 12)
+      pdf.setFillColor(255, 255, 255); pdf.roundedRect(22, y + 18, 166, 42, 2, 2, 'F')
+      try { pdf.addImage(sponsorImage, 'JPEG', 55, y + 22, 100, 34, undefined, 'FAST') } catch { /* skip */ }
+    }
+
+    pdf.save(`${(data.eventName || 'competition').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-info-pack.pdf`)
+  }
+
+  const legacyExportPdf = async () => {
     const imageForPdf = (source) => new Promise((resolve) => {
       if (!source) { resolve(null); return }
       const image = new Image()
@@ -237,7 +334,7 @@ function App() {
   return (
     <main className="app-shell" style={{ '--brand-dark': data.palette[0], '--brand-accent': data.palette[1], '--brand-paper': data.palette[2] }}>
       <aside className="sidebar">
-        <div className="brand-mark"><span>IP</span></div>
+        <div className="brand-mark"><img src={scaLogo} alt="Sport Climbing Australia" /></div>
         <nav>
           {steps.map((item, index) => (
             <button key={item.title} className={index === step ? 'step active' : 'step'} onClick={() => setStep(index)}>
