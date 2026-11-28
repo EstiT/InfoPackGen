@@ -1,35 +1,11 @@
 import { useMemo, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import './App.css'
-import scaLogo from './assets/sca-logo.png'
-
-const steps = [
-  { title: 'Event basics', eyebrow: '01' },
-  { title: 'Venue & access', eyebrow: '02' },
-  { title: 'Competition', eyebrow: '03' },
-  { title: 'Categories', eyebrow: '04' },
-  { title: 'Schedule', eyebrow: '05' },
-  { title: 'Registration', eyebrow: '06' },
-  { title: 'Branding', eyebrow: '07' },
-]
-
-const disciplineOptions = ['Lead', 'Boulder', 'Speed']
-const formatOptions = [
-  'Qualification + Finals',
-  'Qualification + Semi-Finals + Finals',
-  'Open / Invitational',
-  'Round Robin',
-]
-const categoryOptions = [
-  'Open A', 'Open B', 'Open C', 'Inclusive',
-  'Open Male', 'Open Female',
-  'Masters Male', 'Masters Female',
-  'U20 Male', 'U20 Female',
-  'U18 Male', 'U18 Female',
-  'U16 Male', 'U16 Female',
-  'U14 Male', 'U14 Female',
-  'U12 Male', 'U12 Female',
-]
+import scaLogo from './assets/SCA_Logo.png'
+import Sidebar from './components/Sidebar.jsx'
+import LivePreview from './components/LivePreview.jsx'
+import FormField from './components/FormField.jsx'
+import { steps, disciplineOptions, formatOptions, categoryOptions } from './data/options.js'
 
 const initialData = {
   eventName: 'Summit Send Fest', organiser: 'Northern Climbing League',
@@ -37,12 +13,12 @@ const initialData = {
   venue: 'The Depot Manchester', address: 'Great Northern Warehouse, Manchester, M3 4FN',
   venueDetails: 'Full-height competition wall with 14m lead walls and dedicated warm-up zones.',
   parking: 'Paid parking available on site and at Great Northern car park.', transport: '5-minute walk from Deansgate train and tram station.',
-  disciplines: ['Lead', 'Boulder'], format: ['Qualification + Finals'], rounds: ['Qualifiers', 'Finals'],
+  disciplines: ['Lead', 'Boulder'], format: ['Level 1: Pumpfest'], rounds: ['Qualifiers', 'Finals'],
   categories: [
-    { name: 'Open A', age: 'Open', places: 40 },
-    { name: 'Open B', age: 'Open', places: 40 },
-    { name: 'Open C', age: 'Open', places: 24 },
-    { name: 'Inclusive', age: 'Open', places: 24 },
+    { name: 'Open A Male', format: 'Level 1: Pumpfest' },
+    { name: 'Open B Male', format: 'Level 2: Boulder Jam' },
+    { name: 'Open C Female', format: 'Level 3.1: Boulder Jam followed by WC semi-final' },
+    { name: 'Inclusive', format: 'Level 1: Pumpfest' },
   ],
   schedule: [
     { time: '08:00', item: 'Venue opens & registration' },
@@ -55,7 +31,7 @@ const initialData = {
   contactName: 'Alex Morgan', contactEmail: 'entries@summitsendfest.com', contactPhone: '+44 161 555 0142',
   rules: 'Australian Sport Climbing competition rules apply. Athletes must check in 30 minutes before their round.',
   inclusions: 'Entry, competitor T-shirt, lunch, spectator access, and live results.',
-  logo: '', sponsors: '', palette: ['#172027', '#f67052', '#f5f3ed'],
+  logo: '', sponsors: [], palette: ['#172027', '#f67052', '#f5f3ed'],
 }
 
 function App() {
@@ -78,7 +54,7 @@ function App() {
       ...current,
       categories: exists
         ? current.categories.filter((cat) => cat.name !== name)
-        : [...current.categories, { name, age: name.startsWith('U') ? name.slice(0, 3) : 'Open', places: 24 }],
+        : [...current.categories, { name, format: current.format[0] || formatOptions[0] }],
     }
   })
 
@@ -97,6 +73,19 @@ function App() {
       if (field === 'logo') extractPalette(reader.result)
     }
     reader.readAsDataURL(file)
+  }
+
+  const readSponsors = (files) => {
+    const selected = [...files]
+    if (!selected.length) return
+    Promise.all(selected.map((file) => new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.readAsDataURL(file)
+    }))).then((images) => setData((current) => ({
+      ...current,
+      sponsors: [...(Array.isArray(current.sponsors) ? current.sponsors : []), ...images],
+    })))
   }
 
   const extractPalette = (source) => {
@@ -158,7 +147,16 @@ function App() {
     })
 
     const logoImage = await loadImage(data.logo)
-    const sponsorImage = await loadImage(data.sponsors)
+    const sponsorSources = Array.isArray(data.sponsors) ? data.sponsors : (data.sponsors ? [data.sponsors] : [])
+    const sponsorImages = await Promise.all(sponsorSources.map(loadImage))
+
+    const addContainedImage = (image, x, y, maxWidth, maxHeight) => {
+      if (!image?.naturalWidth || !image?.naturalHeight) return
+      const scale = Math.min(maxWidth / image.naturalWidth, maxHeight / image.naturalHeight)
+      const width = image.naturalWidth * scale
+      const height = image.naturalHeight * scale
+      pdf.addImage(image, 'AUTO', x + (maxWidth - width) / 2, y + (maxHeight - height) / 2, width, height, undefined, 'FAST')
+    }
 
     const drawPage = () => {
       pdf.setFillColor(...navy); pdf.rect(0, 0, 210, 297, 'F')
@@ -195,7 +193,7 @@ function App() {
     pdf.text(data.organiser || 'Organiser TBC', 22, 57)
     pdf.text(dateLabel, 22, 66)
     if (logoImage) {
-      try { pdf.addImage(logoImage, 'JPEG', 165, 35, 24, 24, undefined, 'FAST') } catch { /* skip */ }
+      try { addContainedImage(logoImage, 160, 32, 35, 28) } catch { /* skip */ }
     }
 
     let y = 82
@@ -218,135 +216,57 @@ function App() {
       `Contact: ${data.contactName || ''}${data.contactEmail ? ` · ${data.contactEmail}` : ''}${data.contactPhone ? ` · ${data.contactPhone}` : ''}`,
       data.volunteerEnabled ? `Volunteers: ${data.volunteerText || ''} ${data.volunteerUrl || ''}` : '',
     ])
-    y = section('Categories', y + 8, data.categories.map((cat) => `${cat.name} — ${cat.age || 'Open'} — ${cat.places || 0} places`))
+    y = section('Categories', y + 8, data.categories.map((cat) => `${cat.name} — ${cat.format || 'Format TBC'}`))
 
     pdf.addPage(); drawPage(); drawHeader('Schedule & sponsors', 'Page 3')
     y = 46
     y = section('Schedule', y, data.schedule.map((item) => `${item.time}  ${item.item}`))
 
-    if (sponsorImage) {
+    if (sponsorImages.some(Boolean)) {
       pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(...coral)
       pdf.text('SPONSORS', 22, y + 12)
-      pdf.setFillColor(255, 255, 255); pdf.roundedRect(22, y + 18, 166, 42, 2, 2, 'F')
-      try { pdf.addImage(sponsorImage, 'JPEG', 55, y + 22, 100, 34, undefined, 'FAST') } catch { /* skip */ }
+      sponsorImages.forEach((sponsorImage, index) => {
+        if (!sponsorImage) return
+        const column = index % 2
+        const row = Math.floor(index / 2)
+        const cardX = 22 + column * 84
+        const cardY = y + 18 + row * 42
+        pdf.setFillColor(255, 255, 255); pdf.roundedRect(cardX, cardY, 78, 36, 2, 2, 'F')
+        try { addContainedImage(sponsorImage, cardX + 4, cardY + 4, 70, 28) } catch { /* skip */ }
+      })
     }
 
     pdf.save(`${(data.eventName || 'competition').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-info-pack.pdf`)
   }
 
-  const legacyExportPdf = async () => {
-    const imageForPdf = (source) => new Promise((resolve) => {
-      if (!source) { resolve(null); return }
-      const image = new Image()
-      image.onload = () => {
-        const canvas = document.createElement('canvas')
-        const max = 1600
-        const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight))
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-        const context = canvas.getContext('2d')
-        context.fillStyle = '#ffffff'
-        context.fillRect(0, 0, canvas.width, canvas.height)
-        context.drawImage(image, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', 0.92))
-      }
-      image.onerror = () => resolve(null)
-      image.src = source
-    })
-
-    const logoForPdf = await imageForPdf(data.logo)
-    const sponsorForPdf = await imageForPdf(data.sponsors)
-
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
-    const hexToRgb = (hex) => {
-      const clean = hex.replace('#', '')
-      return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)]
-    }
-    const navy = hexToRgb(data.palette?.[0] || '#172027')
-    const coral = hexToRgb(data.palette?.[1] || '#f67052')
-    const paper = hexToRgb(data.palette?.[2] || '#f5f3ed')
-    pdf.setFillColor(...navy); pdf.rect(0, 0, 210, 297, 'F')
-    pdf.setFillColor(...coral); pdf.rect(0, 0, 210, 8, 'F')
-    pdf.setTextColor(255,255,255)
-    pdf.setFont('helvetica','bold'); pdf.setFontSize(26)
-    pdf.text(data.eventName || 'Competition Name', 15, 34)
-    pdf.setFontSize(11); pdf.setFont('helvetica','normal')
-    pdf.text(dateLabel.toUpperCase(), 15, 43)
-    if (logoForPdf) {
-      try { pdf.addImage(logoForPdf, 'JPEG', 170, 20, 25, 25, undefined, 'FAST') } catch { /* skip unreadable image */ }
-    }
-    pdf.setFillColor(...paper); pdf.roundedRect(12, 55, 186, 230, 3, 3, 'F')
-    pdf.setTextColor(...navy)
-    pdf.setFont('helvetica','bold'); pdf.setFontSize(15); pdf.text('EVENT OVERVIEW', 22, 68)
-
-    const box = (title, lines, x, y, w) => {
-      pdf.setFillColor(255,255,255); pdf.roundedRect(x, y, w, 32, 2, 2, 'F')
-      pdf.setFont('helvetica','bold'); pdf.setFontSize(8); pdf.setTextColor(100,112,120); pdf.text(title.toUpperCase(), x+5, y+7)
-      pdf.setFont('helvetica','bold'); pdf.setFontSize(10); pdf.setTextColor(...navy)
-      let yy = y+15
-      lines.forEach(line => { pdf.text(pdf.splitTextToSize(String(line), w-10), x+5, yy); yy += 5 })
-    }
-    box('Venue', [data.venue, data.address], 22, 75, 82)
-    box('When', [dateLabel, Array.isArray(data.format) ? data.format.join(' · ') : data.format], 116, 75, 72)
-    box('Entry', [`$${data.entryFee || '0'} per athlete`, `Deadline: ${data.deadline}`, `Capacity: ${data.capacity}`], 22, 112, 82)
-    box('Rounds', [Array.isArray(data.rounds) ? data.rounds.join(' · ') : data.rounds, Array.isArray(data.format) ? data.format.join(' · ') : data.format], 116, 112, 72)
-
-    pdf.setFont('helvetica','bold'); pdf.setFontSize(15); pdf.setTextColor(...navy); pdf.text('COMPETITION CATEGORIES', 22, 158)
-    pdf.setFontSize(9)
-    data.categories.forEach((cat, i) => {
-      const y = 166 + i * 10
-      pdf.setFillColor(i % 2 ? 249 : 238, i % 2 ? 248 : 240, i % 2 ? 244 : 234); pdf.roundedRect(22, y-5, 166, 8, 1, 1, 'F')
-      pdf.setTextColor(...navy); pdf.setFont('helvetica','bold'); pdf.text(cat.name, 27, y)
-      pdf.setFont('helvetica','normal'); pdf.text(`${cat.age}  ·  ${cat.places} places`, 145, y)
-    })
-
-    pdf.setFont('helvetica','bold'); pdf.setFontSize(15); pdf.setTextColor(...navy); pdf.text('SCHEDULE', 22, 210)
-    pdf.setFontSize(9)
-    data.schedule.forEach((item, i) => {
-      const y = 218 + i * 9
-      pdf.setTextColor(...coral); pdf.setFont('helvetica','bold'); pdf.text(item.time, 22, y)
-      pdf.setTextColor(...navy); pdf.setFont('helvetica','normal'); pdf.text(item.item, 42, y)
-    })
-
-    if (sponsorForPdf) {
-      pdf.setFillColor(255,255,255); pdf.roundedRect(22, 248, 166, 18, 2, 2, 'F')
-      try {
-        pdf.addImage(sponsorForPdf, 'JPEG', 61, 251, 88, 12, undefined, 'FAST')
-      } catch { /* skip unreadable sponsor image */ }
-    }
-
-    pdf.setFillColor(...navy); pdf.roundedRect(22, 270, 166, 12, 2, 2, 'F')
-    pdf.setTextColor(255,255,255); pdf.setFont('helvetica','bold'); pdf.setFontSize(8)
-    pdf.text('REGISTER', 27, 277); pdf.setFont('helvetica','normal'); pdf.text(data.registrationUrl, 48, 277)
-    pdf.text(`${data.contactName}  ·  ${data.contactEmail}`, 112, 277)
-
-    pdf.save(`${(data.eventName || 'competition').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-info-pack.pdf`)
+  const continueToNext = () => {
+    if (stepError) return
+    setStep((current) => Math.min(current + 1, steps.length - 1))
   }
 
-  const field = (label, key, options = {}) => (
-    <label className="field"><span>{label}</span>
-      {options.type === 'textarea'
-        ? <textarea value={data[key]} onChange={(e) => update(key, e.target.value)} rows={options.rows || 3} />
-        : <input type={options.type || 'text'} value={data[key]} onChange={(e) => update(key, e.target.value)} placeholder={options.placeholder} />}
-    </label>
-  )
+  const dateError = data.startDate && data.endDate && data.endDate < data.startDate
+    ? 'End date cannot be before the start date.'
+    : ''
+  const deadlineError = data.startDate && data.deadline && data.deadline > data.startDate
+    ? 'Registration deadline should be on or before the start date.'
+    : ''
+
+  const stepError = (() => {
+    if (step === 0) return dateError || (!data.eventName.trim() ? 'Competition name is required.' : '')
+    if (step === 1) return !data.venue.trim() || !data.address.trim() ? 'Venue name and address are required.' : ''
+    if (step === 2) return !data.disciplines.length ? 'Select at least one discipline.' : (!(Array.isArray(data.format) ? data.format : [data.format]).filter(Boolean).length ? 'Select at least one competition format.' : '')
+    if (step === 3) return !data.categories.length ? 'Select at least one category.' : ''
+    if (step === 5) return deadlineError || (!data.registrationUrl.trim() ? 'Registration URL is required.' : '')
+    return ''
+  })()
+
+  const openPicker = (event) => {
+    try { event.currentTarget.showPicker?.() } catch { /* browser fallback */ }
+  }
 
   return (
     <main className="app-shell" style={{ '--brand-dark': data.palette[0], '--brand-accent': data.palette[1], '--brand-paper': data.palette[2] }}>
-      <aside className="sidebar">
-        <div className="brand-mark"><img src={scaLogo} alt="Sport Climbing Australia" /></div>
-        <nav>
-          {steps.map((item, index) => (
-            <button key={item.title} className={index === step ? 'step active' : 'step'} onClick={() => setStep(index)}>
-              <span className="step-number">{item.eyebrow}</span><span>{item.title}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="progress-wrap"><span>Progress</span><strong>{Math.round(((step + 1) / steps.length) * 100)}%</strong>
-          <div><i style={{ width: `${((step + 1) / steps.length) * 100}%` }} /></div>
-        </div>
-      </aside>
-
+      <Sidebar scaLogo={scaLogo} steps={steps} step={step} setStep={setStep} />
       <section className="workspace">
         <header className="topbar"><div><span className="kicker">INFO PACK BUILDER</span><h1>{steps[step].title}</h1></div>
           <button className="preview-button" onClick={exportPdf}>Download PDF <span>↓</span></button>
@@ -354,51 +274,63 @@ function App() {
 
         <div className="content-grid">
           <div className="form-panel">
-            {step === 0 && <><div className="section-intro"><h2>What’s the name of the event?</h2><p>Add the essential identity and timing details.</p></div>
-              <div className="form-grid">{field('Competition name', 'eventName')}{field('Organiser', 'organiser')}
-              {field('Start date', 'startDate', { type: 'date' })}{field('End date', 'endDate', { type: 'date' })}
+            {step === 0 && <><div className="section-intro"><h2>What’s the name of the event?</h2></div>
+              <div className="form-grid">
+                <FormField label="Competition name" value={data.eventName} onChange={(value) => update('eventName', value)} />
+                <FormField label="Organiser" value={data.organiser} onChange={(value) => update('organiser', value)} />
+                <FormField label="Start date" value={data.startDate} onChange={(value) => update('startDate', value)} type="date" />
+                <FormField label="End date" value={data.endDate} onChange={(value) => update('endDate', value)} type="date" min={data.startDate} />
+              </div>
+              {dateError && <p className="validation-error" role="alert">{dateError}</p>}</>}
+
+            {step === 1 && <><div className="section-intro"><h2>Where will competitors meet?</h2></div>
+              <div className="form-grid">
+                <FormField label="Venue name" value={data.venue} onChange={(value) => update('venue', value)} />
+                <FormField label="Address" value={data.address} onChange={(value) => update('address', value)} />
+                <FormField label="Venue description" value={data.venueDetails} onChange={(value) => update('venueDetails', value)} type="textarea" rows={4} />
+                <FormField label="Parking" value={data.parking} onChange={(value) => update('parking', value)} type="textarea" />
+                <FormField label="Public transport" value={data.transport} onChange={(value) => update('transport', value)} type="textarea" />
               </div></>}
 
-            {step === 1 && <><div className="section-intro"><h2>Where will competitors meet?</h2><p>Include address and arrival details.</p></div>
-              <div className="form-grid">{field('Venue name', 'venue')}{field('Address', 'address')}{field('Venue description', 'venueDetails', { type: 'textarea', rows: 4 })}{field('Parking', 'parking', { type: 'textarea' })}{field('Public transport', 'transport', { type: 'textarea' })}</div></>}
-
-            {step === 2 && <><div className="section-intro"><h2>Define the competition format.</h2><p>Choose disciplines and available competition formats.</p></div>
+            {step === 2 && <><div className="section-intro"><h2>Define the competition format.</h2><p><a className="rules-link" href="https://www.sportclimbingaustralia.org.au/resources/Documents/2026%20-%20General%20-%20Competition%20Rules%20-%207%20March%202026.pdf" target="_blank" rel="noreferrer">View the 2026 SCA rules</a></p></div>
               <label className="field full"><span>Disciplines</span><div className="chips">{disciplineOptions.map(item => <button type="button" key={item} className={data.disciplines.includes(item) ? 'chip selected' : 'chip'} onClick={() => update('disciplines', data.disciplines.includes(item) ? data.disciplines.filter(x => x !== item) : [...data.disciplines, item])}>{item}</button>)}</div></label>
               <label className="field full"><span>Competition format</span><div className="checkbox-grid">{formatOptions.map(item => <label className="checkbox-option" key={item}><input type="checkbox" checked={data.format.includes(item)} onChange={() => toggleFormat(item)} /><span>{item}</span></label>)}</div></label>
-              <div className="form-grid">{field('Rules & athlete information', 'rules', { type: 'textarea', rows: 5 })}{field('What’s included', 'inclusions', { type: 'textarea', rows: 5 })}</div></>}
-
-            {step === 3 && <><div className="section-intro"><h2>Set categories and limits.</h2><p>Select official competition categories and set place limits.</p></div>
-              <div className="category-checklist">{categoryOptions.map((name) => { const cat = data.categories.find(item => item.name === name); return <div className="category-check-row" key={name}><label><input type="checkbox" checked={Boolean(cat)} onChange={() => toggleCategory(name)} /><span>{name}</span></label>{cat && <input aria-label={`${name} places`} type="number" min="0" value={cat.places} onChange={e => updateCategory(data.categories.findIndex(item => item.name === name),'places',e.target.value)} />}</div> })}</div></>}
-
-            {step === 4 && <><div className="section-intro"><h2>Build the event schedule.</h2><p>Add the key moments for athletes and spectators.</p></div>
-              <div className="schedule-editor">{data.schedule.map((item, index) => <div className="schedule-row" key={index}><input aria-label="Schedule time" type="time" value={item.time} onChange={e => updateSchedule(index,'time',e.target.value)} /><input aria-label="Schedule item" value={item.item} onChange={e => updateSchedule(index,'item',e.target.value)} /><button aria-label="Remove schedule item" onClick={() => setData(c => ({...c,schedule:c.schedule.filter((_,i)=>i!==index)}))}>×</button></div>)}</div>
-              <button className="add-button" onClick={() => setData(c => ({...c,schedule:[...c.schedule,{time:'15:00',item:'New event'}]}))}>+ Add schedule item</button></>}
-
-            {step === 5 && <><div className="section-intro"><h2>How can athletes register?</h2><p>Add pricing, deadlines and event contacts.</p></div>
-              <div className="form-grid"><label className="field"><span>Entry fee (AUD)</span><div className="money-input"><b>$</b><input type="number" min="0" step="1" value={data.entryFee.replace(/[^0-9.]/g,'')} onChange={e => update('entryFee', e.target.value)} /></div></label>{field('Registration deadline', 'deadline', { type: 'date' })}{field('Athlete capacity', 'capacity')}{field('Registration URL', 'registrationUrl')}{field('Contact name', 'contactName')}{field('Contact email', 'contactEmail')}{field('Contact phone', 'contactPhone')}</div></>}
-
-            {step === 6 && <><div className="section-intro"><h2>Add your visual identity.</h2><p>Upload a logo and sponsor images for the final pack.</p></div>
-              <div className="upload-grid">
-                <label className="upload-card">{data.logo ? <img src={data.logo} alt="Logo preview" /> : <><div className="upload-icon">↑</div><strong>Competition logo</strong><span>PNG or JPG</span></>}<input type="file" accept="image/*" onChange={e => readImage('logo', e.target.files[0])} /></label>
-                <label className="upload-card wide">{data.sponsors ? <img src={data.sponsors} alt="Sponsor preview" /> : <><div className="upload-icon">＋</div><strong>Sponsor image</strong><span>PNG or JPG · transparent preferred</span></>}<input type="file" accept="image/*" onChange={e => readImage('sponsors', e.target.files[0])} /></label>
+              <div className="form-grid">
+                <FormField label="Rules & athlete information" value={data.rules} onChange={(value) => update('rules', value)} type="textarea" rows={5} />
+                <FormField label="What’s included" value={data.inclusions} onChange={(value) => update('inclusions', value)} type="textarea" rows={5} />
               </div></>}
 
-            <footer className="form-footer">{step > 0 && <button className="back-button" onClick={() => setStep(step - 1)}>Back</button>}
-              {step < steps.length - 1 ? <button className="next-button" onClick={() => setStep(step + 1)}>Continue <span>→</span></button> : <button className="next-button" onClick={exportPdf}>Download info pack <span>↓</span></button>}
+            {step === 3 && <><div className="section-intro"><h2>Set categories and formats.</h2></div>
+              <div className="category-checklist">{categoryOptions.map((name) => { const cat = data.categories.find(item => item.name === name); const catIndex = data.categories.findIndex(item => item.name === name); return <div className="category-check-row" key={name}><label><input type="checkbox" checked={Boolean(cat)} onChange={() => toggleCategory(name)} /><span>{name}</span></label>{cat && <select aria-label={`${name} format`} value={cat.format || formatOptions[0]} onChange={e => updateCategory(catIndex, 'format', e.target.value)}>{formatOptions.map(option => <option key={option} value={option}>{option}</option>)}</select>}</div> })}</div></>}
+
+            {step === 4 && <><div className="section-intro"><h2>Build the event schedule.</h2></div>
+              <div className="schedule-editor">{data.schedule.map((item, index) => <div className="schedule-row" key={index}><input aria-label="Schedule time" type="time" step="900" value={item.time} onChange={e => updateSchedule(index,'time',e.target.value)} onClick={openPicker} /><input aria-label="Schedule item" value={item.item} onChange={e => updateSchedule(index,'item',e.target.value)} /><button aria-label="Remove schedule item" onClick={() => setData(c => ({...c,schedule:c.schedule.filter((_,i)=>i!==index)}))}>×</button></div>)}</div>
+              <button className="add-button" onClick={() => setData(c => ({...c,schedule:[...c.schedule,{time:'15:00',item:'New event'}]}))}>+ Add schedule item</button></>}
+
+            {step === 5 && <><div className="section-intro"><h2>How can athletes register?</h2></div>
+              <div className="form-grid">
+                <label className="field"><span>Entry fee (AUD)</span><div className="money-input"><b>$</b><input type="number" min="0" step="1" value={data.entryFee.replace(/[^0-9.]/g,'')} onChange={e => update('entryFee', e.target.value)} /></div></label>
+                <FormField label="Registration deadline" value={data.deadline} onChange={(value) => update('deadline', value)} type="date" max={data.startDate} />
+                <FormField label="Athlete capacity" value={data.capacity} onChange={(value) => update('capacity', value)} />
+                <FormField label="Registration URL" value={data.registrationUrl} onChange={(value) => update('registrationUrl', value)} />
+                <FormField label="Contact name" value={data.contactName} onChange={(value) => update('contactName', value)} />
+                <FormField label="Contact email" value={data.contactEmail} onChange={(value) => update('contactEmail', value)} />
+                <FormField label="Contact phone" value={data.contactPhone} onChange={(value) => update('contactPhone', value)} />
+              </div>
+              {deadlineError && <p className="validation-error" role="alert">{deadlineError}</p>}</>}
+
+            {step === 6 && <><div className="section-intro"><h2>Add your visual identity.</h2></div>
+              <div className="upload-grid">
+                <label className="upload-card">{data.logo ? <img src={data.logo} alt="Logo preview" /> : <><div className="upload-icon">↑</div><strong>Competition logo</strong><span>PNG or JPG</span></>}<input type="file" accept="image/*" onChange={e => readImage('logo', e.target.files[0])} /></label>
+                <label className="upload-card wide">{data.sponsors.length > 0 ? <div className="sponsor-thumbnails">{data.sponsors.map((src, index) => <img key={index} src={src} alt={`Sponsor preview ${index + 1}`} />)}</div> : <><div className="upload-icon">＋</div><strong>Sponsor images</strong><span>PNG or JPG · select multiple files</span></>}<input type="file" accept="image/*" onChange={e => readSponsors(e.target.files)} multiple /></label>
+              </div></>}
+
+            <footer className="form-footer">{stepError && <p className="validation-error footer-validation" role="alert">{stepError}</p>}{step > 0 && <button className="back-button" onClick={() => setStep(step - 1)}>Back</button>}
+              {step < steps.length - 1 ? <button className="next-button" onClick={continueToNext} disabled={Boolean(stepError)}>Continue <span>→</span></button> : <button className="next-button" onClick={exportPdf}>Download info pack <span>↓</span></button>}
             </footer>
           </div>
 
-          <aside className="preview-panel">
-            <div className="preview-label"><span>LIVE PREVIEW</span><strong>A4</strong></div>
-            <article className="pack-preview">
-              <div className="pack-header"><div>{data.logo ? <img src={data.logo} alt="" /> : <div className="empty-logo">LOGO</div>}</div></div>
-              <div className="pack-title"><span>{data.disciplines.join(' / ')}</span><h2>{data.eventName || 'Your event name'}</h2><p>{dateLabel}</p></div>
-              <div className="pack-cards"><div><small>VENUE</small><strong>{data.venue || 'Venue TBC'}</strong></div><div><small>ENTRY</small><strong>{data.entryFee ? `$${data.entryFee}` : 'TBC'}</strong></div></div>
-              <div className="pack-section"><small>FORMAT</small><strong>{Array.isArray(data.format) ? data.format.join(' · ') : data.format}</strong><p>{data.venueDetails}</p></div>
-              <div className="pack-section"><small>CATEGORIES</small>{data.categories.slice(0,4).map((cat,i)=><div className="preview-category" key={i}><span>{cat.name}</span><b>{cat.places} places</b></div>)}</div>
-              {data.sponsors && <img className="sponsor-preview" src={data.sponsors} alt="Sponsors" />}
-            </article>
-          </aside>
+          <LivePreview data={data} dateLabel={dateLabel} />
         </div>
       </section>
     </main>
