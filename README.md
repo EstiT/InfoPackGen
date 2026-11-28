@@ -1,0 +1,32 @@
+# React + Vite
+
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+
+# Competition Info Pack Builder
+
+A responsive React app that guides event organisers through a seven-step workflow and generates a downloadable A4 competition information pack.
+
+## Features
+
+- Event, venue and transport details
+- Competition disciplines, format and rules
+- Category names, age ranges and place limits
+- Schedule editor
+- Registration pricing, deadlines and contact details
+- Logo and sponsor image uploads
+- Live event preview
+- Browser-side PDF export with jsPDF
+
+## Development
+
+```sh
+npm install
+npm run dev
+```
+
+Build for production with `npm run build`.
