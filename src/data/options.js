@@ -21,14 +21,14 @@ export const formatOptions = [
 ]
 
 export const categoryOptions = [
-  'Open A Male', 'Open A Female',
-  'Open B Male', 'Open B Female',
-  'Open C Male', 'Open C Female',
+  'Open A Male/Female',
+  'Open B Male/Female', 
+  'Open C Male/Female',
   'Inclusive',
-  'Masters Male', 'Masters Female',
-  'U20 Male', 'U20 Female',
-  'U18 Male', 'U18 Female',
-  'U16 Male', 'U16 Female',
-  'U14 Male', 'U14 Female',
-  'U12 Male', 'U12 Female',
+  'Masters Male/Female',
+  'U20 Male/Female',
+  'U18 Male/Female',
+  'U16 Male/Female',
+  'U14 Male/Female',
+  'U12 Male/Female',
 ]

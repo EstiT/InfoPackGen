@@ -16,8 +16,8 @@ const initialData = {
   disciplines: ['Lead', 'Boulder'], format: ['Level 1: Pumpfest'], rounds: ['Qualifiers', 'Finals'],
   categories: [
     { name: 'Open A Male', format: 'Level 1: Pumpfest' },
-    { name: 'Open B Male', format: 'Level 2: Boulder Jam' },
-    { name: 'Open C Female', format: 'Level 3.1: Boulder Jam followed by WC semi-final' },
+    { name: 'Open B Male', format: 'Level 1: Pumpfest' },
+    { name: 'Open C Female', format: 'Level 1: Pumpfest' },
     { name: 'Inclusive', format: 'Level 1: Pumpfest' },
   ],
   schedule: [
@@ -58,12 +58,18 @@ function App() {
     }
   })
 
-  const toggleFormat = (format) => setData((current) => ({
-    ...current,
-    format: current.format.includes(format)
+  const toggleFormat = (format) => setData((current) => {
+    const nextFormats = current.format.includes(format)
       ? current.format.filter((item) => item !== format)
-      : [...current.format, format],
-  }))
+      : [...current.format, format]
+    const categories = current.categories.map((cat) => ({
+      ...cat,
+      format: nextFormats.includes(cat.format)
+        ? cat.format
+        : (nextFormats.length === 1 ? nextFormats[0] : (nextFormats[0] || '')),
+    }))
+    return { ...current, format: nextFormats, categories }
+  })
 
   const readImage = (field, file) => {
     if (!file) return
@@ -300,8 +306,12 @@ function App() {
                 <FormField label="What’s included" value={data.inclusions} onChange={(value) => update('inclusions', value)} type="textarea" rows={5} />
               </div></>}
 
-            {step === 3 && <><div className="section-intro"><h2>Set categories and formats.</h2></div>
-              <div className="category-checklist">{categoryOptions.map((name) => { const cat = data.categories.find(item => item.name === name); const catIndex = data.categories.findIndex(item => item.name === name); return <div className="category-check-row" key={name}><label><input type="checkbox" checked={Boolean(cat)} onChange={() => toggleCategory(name)} /><span>{name}</span></label>{cat && <select aria-label={`${name} format`} value={cat.format || formatOptions[0]} onChange={e => updateCategory(catIndex, 'format', e.target.value)}>{formatOptions.map(option => <option key={option} value={option}>{option}</option>)}</select>}</div> })}</div></>}
+            {step === 3 && <><div className="section-intro"><h2>{data.format.length === 1 ? 'Set categories.' : 'Set categories and formats.'}</h2></div>
+              <div className="category-checklist">{categoryOptions.map((name) => {
+                const cat = data.categories.find(item => item.name === name)
+                const catIndex = data.categories.findIndex(item => item.name === name)
+                return <div className="category-check-row" key={name}><label><input type="checkbox" checked={Boolean(cat)} onChange={() => toggleCategory(name)} /><span>{name}</span></label>{cat && data.format.length > 1 && <select aria-label={`${name} format`} value={cat.format || data.format[0]} onChange={e => updateCategory(catIndex, 'format', e.target.value)}>{data.format.map(option => <option key={option} value={option}>{option}</option>)}</select>}</div>
+              })}</div></>}
 
             {step === 4 && <><div className="section-intro"><h2>Build the event schedule.</h2></div>
               <div className="schedule-editor">{data.schedule.map((item, index) => <div className="schedule-row" key={index}><input aria-label="Schedule time" type="time" step="900" value={item.time} onChange={e => updateSchedule(index,'time',e.target.value)} onClick={openPicker} /><input aria-label="Schedule item" value={item.item} onChange={e => updateSchedule(index,'item',e.target.value)} /><button aria-label="Remove schedule item" onClick={() => setData(c => ({...c,schedule:c.schedule.filter((_,i)=>i!==index)}))}>×</button></div>)}</div>
