@@ -153,7 +153,7 @@ function App() {
     })
 
     const logoImage = await loadImage(data.logo)
-    const sponsorSources = Array.isArray(data.sponsors) ? data.sponsors : (data.sponsors ? [data.sponsors] : [])
+    const sponsorSources = Array.isNull(data.sponsors) ? data.sponsors : (data.sponsors ? [data.sponsors] : [])
     const sponsorImages = await Promise.all(sponsorSources.map(loadImage))
 
     const addContainedImage = (image, x, y, maxWidth, maxHeight) => {
@@ -179,12 +179,13 @@ function App() {
     }
 
     const section = (title, y, contentRows) => {
+      const filledRows = contentRows.map((row) => typeof row === 'string' ? row.trim() : row).filter(Boolean)
+      if (!filledRows.length) return y
       pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(...coral)
       pdf.text(title.toUpperCase(), 22, y)
       pdf.setTextColor(...navy); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9)
       let yy = y + 7
-      contentRows.forEach((row) => {
-        if (!row) return
+      filledRows.forEach((row) => {
         const lines = pdf.splitTextToSize(String(row), 166)
         pdf.text(lines, 22, yy)
         yy += lines.length * 5 + 2
@@ -194,22 +195,20 @@ function App() {
 
     drawPage()
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(27); pdf.setTextColor(...navy)
-    pdf.text(data.eventName || 'Competition Name', 22, 48, { maxWidth: 145 })
+    if (data.eventName?.trim()) pdf.text(data.eventName.trim(), 22, 48, { maxWidth: 145 })
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(11); pdf.setTextColor(100, 112, 120)
-    pdf.text(data.organiser || 'Organiser TBC', 22, 57)
-    pdf.text(dateLabel, 22, 66)
-    if (logoImage) {
-      try { addContainedImage(logoImage, 160, 32, 35, 28) } catch { /* skip */ }
-    }
-
+    pdf.text(data.organiser?.trim() || '', 22, 57)
     let y = 82
-    y = section('Venue', y, [data.venue, data.address, data.venueDetails])
-    y = section('Getting there', y + 5, [`Parking: ${data.parking}`, `Public transport: ${data.transport}`])
+    y = section('Venue', y, [data.venue?.trim(), data.address?.trim(), data.venueDetails?.trim()])
+    y = section('Getting there', y + 5, [
+      data.parking?.trim() ? `Parking: ${data.parking.trim()}` : '',
+      data.transport?.trim() ? `Public transport: ${data.transport.trim()}` : '',
+    ])
     y = section('Competition', y + 5, [
-      `Disciplines: ${data.disciplines.join(' · ') || 'TBC'}`,
-      `Formats: ${(Array.isArray(data.format) ? data.format : [data.format]).filter(Boolean).join(' · ') || 'TBC'}`,
-      `Rules: ${data.rules}`,
-      `Included: ${data.inclusions}`,
+      data.disciplines.length ? `Disciplines: ${data.disciplines.join(' · ')}` : '',
+      data.format?.length ? `Formats: ${(Array.isArray(data.format) ? data.format : [data.format]).filter(Boolean).join(' · ')}` : '',
+      data.rules?.trim() ? `Rules: ${data.rules.trim()}` : '',
+      data.inclusions?.trim() ? `Included: ${data.inclusions.trim()}` : '',
     ])
 
     const rulesUrl = 'https://www.sportclimbingaustralia.org.au/resources/Documents/2026%20-%20General%20-%20Competition%20Rules%20-%207%20March%202026.pdf'
@@ -219,19 +218,27 @@ function App() {
 
     pdf.addPage(); drawPage(); drawHeader('Registration & categories', 'Page 2')
     y = 46
+    const contactDetails = [data.contactName?.trim(), data.contactEmail?.trim(), data.contactPhone?.trim()].filter(Boolean).join(' · ')
     y = section('Registration', y, [
-      `Entry fee: $${data.entryFee || '0'} AUD`,
-      `Registration deadline: ${data.deadline || 'TBC'}`,
-      `Athlete capacity: ${data.capacity || 'TBC'}`,
-      `Registration: ${data.registrationUrl || 'TBC'}`,
-      `Contact: ${data.contactName || ''}${data.contactEmail ? ` · ${data.contactEmail}` : ''}${data.contactPhone ? ` · ${data.contactPhone}` : ''}`,
-      data.volunteerEnabled ? `Volunteers: ${data.volunteerText || ''} ${data.volunteerUrl || ''}` : '',
+      data.entryFee?.trim() ? `Entry fee: $${data.entryFee.trim()} AUD` : '',
+      data.deadline?.trim() ? `Registration deadline: ${data.deadline.trim()}` : '',
+      data.capacity?.trim() ? `Athlete capacity: ${data.capacity.trim()}` : '',
+      data.registrationUrl?.trim() ? `Registration: ${data.registrationUrl.trim()}` : '',
+      contactDetails ? `Contact: ${contactDetails}` : '',
+      data.volunteerEnabled && (data.volunteerText?.trim() || data.volunteerUrl?.trim())
+        ? `Volunteers: ${[data.volunteerText?.trim(), data.volunteerUrl?.trim()].filter(Boolean).join(' ')}`
+        : '',
     ])
-    y = section('Categories', y + 8, data.categories.map((cat) => `${cat.name} — ${cat.format || 'Format TBC'}`))
+    y = section('Categories', y + 8, data.categories.map((cat) => cat.name ? `${cat.name}${cat.format?.trim() ? ` — ${cat.format.trim()}` : ''}` : ''))
 
     pdf.addPage(); drawPage(); drawHeader('Schedule & sponsors', 'Page 3')
     y = 46
-    y = section('Schedule', y, data.schedule.map((item) => `${item.time}  ${item.item}`))
+    y = section('Schedule', y, data.schedule.map((item) => {
+      const time = item.time?.trim()
+      const description = item.item?.trim()
+      if (time && description) return `${time}  ${description}`
+      return time || description || ''
+    }))
 
     if (sponsorImages.some(Boolean)) {
       pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(...coral)
