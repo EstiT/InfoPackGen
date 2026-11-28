@@ -212,6 +212,11 @@ function App() {
       `Included: ${data.inclusions}`,
     ])
 
+    const rulesUrl = 'https://www.sportclimbingaustralia.org.au/resources/Documents/2026%20-%20General%20-%20Competition%20Rules%20-%207%20March%202026.pdf'
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...coral)
+    pdf.text('View the 2026 SCA rules', 22, y + 8)
+    pdf.link(22, y + 3, 48, 7, { url: rulesUrl })
+
     pdf.addPage(); drawPage(); drawHeader('Registration & categories', 'Page 2')
     y = 46
     y = section('Registration', y, [
