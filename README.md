@@ -11,6 +11,8 @@ Currently, two official plugins are available:
 
 A responsive React app that guides event organisers through a seven-step workflow and generates a downloadable A4 competition information pack.
 
+<img width="2518" height="1278" alt="image" src="https://github.com/user-attachments/assets/5b982729-eb09-48c4-95d1-caf4d3a0f4fc" />
+
 ## Features
 
 - Event, venue and transport details
