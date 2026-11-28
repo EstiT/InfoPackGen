@@ -153,7 +153,7 @@ function App() {
     })
 
     const logoImage = await loadImage(data.logo)
-    const sponsorSources = Array.isNull(data.sponsors) ? data.sponsors : (data.sponsors ? [data.sponsors] : [])
+    const sponsorSources = Array.isArray(data.sponsors) ? data.sponsors : (data.sponsors ? [data.sponsors] : [])
     const sponsorImages = await Promise.all(sponsorSources.map(loadImage))
 
     const addContainedImage = (image, x, y, maxWidth, maxHeight) => {
@@ -213,7 +213,7 @@ function App() {
 
     const rulesUrl = 'https://www.sportclimbingaustralia.org.au/resources/Documents/2026%20-%20General%20-%20Competition%20Rules%20-%207%20March%202026.pdf'
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...coral)
-    pdf.text('View the 2026 SCA rules', 22, y + 8)
+    pdf.text('View SCA rules', 22, y + 8)
     pdf.link(22, y + 3, 48, 7, { url: rulesUrl })
 
     pdf.addPage(); drawPage(); drawHeader('Registration & categories', 'Page 2')
@@ -292,7 +292,7 @@ function App() {
 
         <div className="content-grid">
           <div className="form-panel">
-            {step === 0 && <><div className="section-intro"><h2>What’s the name of the event?</h2></div>
+            {step === 0 && <>
               <div className="form-grid">
                 <FormField label="Competition name" value={data.eventName} onChange={(value) => update('eventName', value)} />
                 <FormField label="Organiser" value={data.organiser} onChange={(value) => update('organiser', value)} />
@@ -301,7 +301,7 @@ function App() {
               </div>
               {dateError && <p className="validation-error" role="alert">{dateError}</p>}</>}
 
-            {step === 1 && <><div className="section-intro"><h2>Where will competitors meet?</h2></div>
+            {step === 1 && <>
               <div className="form-grid">
                 <FormField label="Venue name" value={data.venue} onChange={(value) => update('venue', value)} />
                 <FormField label="Address" value={data.address} onChange={(value) => update('address', value)} />
@@ -310,26 +310,20 @@ function App() {
                 <FormField label="Public transport" value={data.transport} onChange={(value) => update('transport', value)} type="textarea" />
               </div></>}
 
-            {step === 2 && <><div className="section-intro"><h2>Define the competition format.</h2><p><a className="rules-link" href="https://www.sportclimbingaustralia.org.au/resources/Documents/2026%20-%20General%20-%20Competition%20Rules%20-%207%20March%202026.pdf" target="_blank" rel="noreferrer">View the 2026 SCA rules</a></p></div>
+            {step === 2 && <>
+              <p className="rules-reference"><a className="rules-link" href="https://www.sportclimbingaustralia.org.au/resources/Documents/2026%20-%20General%20-%20Competition%20Rules%20-%207%20March%202026.pdf" target="_blank" rel="noreferrer">View SCA rules</a></p>
               <label className="field full"><span>Disciplines</span><div className="chips">{disciplineOptions.map(item => <button type="button" key={item} className={data.disciplines.includes(item) ? 'chip selected' : 'chip'} onClick={() => update('disciplines', data.disciplines.includes(item) ? data.disciplines.filter(x => x !== item) : [...data.disciplines, item])}>{item}</button>)}</div></label>
               <label className="field full"><span>Competition format</span><div className="checkbox-grid">{formatOptions.map(item => <label className="checkbox-option" key={item}><input type="checkbox" checked={data.format.includes(item)} onChange={() => toggleFormat(item)} /><span>{item}</span></label>)}</div></label>
-              <div className="form-grid">
-                <FormField label="Rules & athlete information" value={data.rules} onChange={(value) => update('rules', value)} type="textarea" rows={5} />
-                <FormField label="What’s included" value={data.inclusions} onChange={(value) => update('inclusions', value)} type="textarea" rows={5} />
-              </div></>}
+              <div className="form-grid"><FormField label="Rules & athlete information" value={data.rules} onChange={(value) => update('rules', value)} type="textarea" rows={5} /><FormField label="What’s included" value={data.inclusions} onChange={(value) => update('inclusions', value)} type="textarea" rows={5} /></div></>}
 
-            {step === 3 && <><div className="section-intro"><h2>{data.format.length === 1 ? 'Set categories.' : 'Set categories and formats.'}</h2></div>
-              <div className="category-checklist">{categoryOptions.map((name) => {
-                const cat = data.categories.find(item => item.name === name)
-                const catIndex = data.categories.findIndex(item => item.name === name)
-                return <div className="category-check-row" key={name}><label><input type="checkbox" checked={Boolean(cat)} onChange={() => toggleCategory(name)} /><span>{name}</span></label>{cat && data.format.length > 1 && <select aria-label={`${name} format`} value={cat.format || data.format[0]} onChange={e => updateCategory(catIndex, 'format', e.target.value)}>{data.format.map(option => <option key={option} value={option}>{option}</option>)}</select>}</div>
-              })}</div></>}
+            {step === 3 && <>
+              <div className="category-checklist">{categoryOptions.map((name) => { const cat = data.categories.find(item => item.name === name); const catIndex = data.categories.findIndex(item => item.name === name); return <div className="category-check-row" key={name}><label><input type="checkbox" checked={Boolean(cat)} onChange={() => toggleCategory(name)} /><span>{name}</span></label>{cat && data.format.length > 1 && <select aria-label={`${name} format`} value={cat.format || data.format[0]} onChange={e => updateCategory(catIndex, 'format', e.target.value)}>{data.format.map(option => <option key={option} value={option}>{option}</option>)}</select>}</div> })}</div></>}
 
-            {step === 4 && <><div className="section-intro"><h2>Build the event schedule.</h2></div>
-              <div className="schedule-editor">{data.schedule.map((item, index) => <div className="schedule-row" key={index}><input aria-label="Schedule time" type="time" step="900" value={item.time} onChange={e => updateSchedule(index,'time',e.target.value)} onClick={openPicker} /><input aria-label="Schedule item" value={item.item} onChange={e => updateSchedule(index,'item',e.target.value)} /><button aria-label="Remove schedule item" onClick={() => setData(c => ({...c,schedule:c.schedule.filter((_,i)=>i!==index)}))}>×</button></div>)}</div>
-              <button className="add-button" onClick={() => setData(c => ({...c,schedule:[...c.schedule,{time:'15:00',item:'New event'}]}))}>+ Add schedule item</button></>}
+            {step === 4 && <>
+              <div className="schedule-editor">{data.schedule.map((item, index) => <div className="schedule-row" key={index}><input aria-label="Schedule time" type="time" step="900" value={item.time} onChange={e => updateSchedule(index,'time',e.target.value)} onClick={openPicker} /><input aria-label="Schedule description" value={item.item} onChange={e => updateSchedule(index,'item',e.target.value)} /><button type="button" aria-label="Remove schedule item" onClick={() => setData(c => ({...c,schedule:c.schedule.filter((_,i)=>i!==index)}))}>×</button></div>)}</div>
+              <button type="button" className="add-button" onClick={() => setData(c => ({...c,schedule:[...c.schedule,{time:'15:00',item:'New event'}]}))}>+ Add schedule item</button></>}
 
-            {step === 5 && <><div className="section-intro"><h2>How can athletes register?</h2></div>
+            {step === 5 && <>
               <div className="form-grid">
                 <label className="field"><span>Entry fee (AUD)</span><div className="money-input"><b>$</b><input type="number" min="0" step="1" value={data.entryFee.replace(/[^0-9.]/g,'')} onChange={e => update('entryFee', e.target.value)} /></div></label>
                 <FormField label="Registration deadline" value={data.deadline} onChange={(value) => update('deadline', value)} type="date" max={data.startDate} />
@@ -341,7 +335,7 @@ function App() {
               </div>
               {deadlineError && <p className="validation-error" role="alert">{deadlineError}</p>}</>}
 
-            {step === 6 && <><div className="section-intro"><h2>Add your visual identity.</h2></div>
+            {step === 6 && <>
               <div className="upload-grid">
                 <label className="upload-card">{data.logo ? <img src={data.logo} alt="Logo preview" /> : <><div className="upload-icon">↑</div><strong>Competition logo</strong><span>PNG or JPG</span></>}<input type="file" accept="image/*" onChange={e => readImage('logo', e.target.files[0])} /></label>
                 <label className="upload-card wide">{data.sponsors.length > 0 ? <div className="sponsor-thumbnails">{data.sponsors.map((src, index) => <img key={index} src={src} alt={`Sponsor preview ${index + 1}`} />)}</div> : <><div className="upload-icon">＋</div><strong>Sponsor images</strong><span>PNG or JPG · select multiple files</span></>}<input type="file" accept="image/*" onChange={e => readSponsors(e.target.files)} multiple /></label>
