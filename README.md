@@ -32,3 +32,13 @@ npm run dev
 ```
 
 Build for production with `npm run build`.
+
+## Access password
+
+Set `VITE_ACCESS_PASSWORD` in a local `.env` file to use a custom password.
+
+```sh
+VITE_ACCESS_PASSWORD=your-password
+```
+
+The password gate unlock is kept for the current browser tab session. This is browser-side access control, not server-side authentication.

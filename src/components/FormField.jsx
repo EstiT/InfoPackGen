@@ -1,4 +1,4 @@
-export default function FormField({ label, value, onChange, type = 'text', textarea = false, rows = 3, options = {}, onPicker }) {
+export default function FormField({ label, value, onChange, type = 'text', textarea = false, rows = 3, min, max, step, options = {}, onPicker }) {
   return (
     <label className="field"><span>{label}</span>
       {textarea
@@ -8,10 +8,13 @@ export default function FormField({ label, value, onChange, type = 'text', texta
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder={options.placeholder}
-            min={options.min}
-            max={options.max}
-            step={options.step}
-            onClick={type === 'date' || type === 'time' ? onPicker : undefined}
+            min={min ?? options.min}
+            max={max ?? options.max}
+            step={type === 'time' ? 900 : (step ?? options.step)}
+            onClick={(event) => {
+              if (type !== 'date' && type !== 'time') return
+              try { (onPicker ? onPicker(event) : event.currentTarget.showPicker?.()) } catch { /* browser fallback */ }
+            }}
           />}
     </label>
   )

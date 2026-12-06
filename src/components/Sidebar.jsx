@@ -1,7 +1,6 @@
-export default function Sidebar({ scaLogo, steps, step, setStep }) {
+export default function Sidebar({ steps, step, setStep }) {
   return (
     <aside className="sidebar">
-      <div className="brand-mark"><img src={scaLogo} alt="Sport Climbing Australia" /></div>
       <nav>
         {steps.map((item, index) => (
           <button key={item.title} type="button" className={index === step ? 'step active' : 'step'} onClick={() => setStep(index)}>
